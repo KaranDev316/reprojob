@@ -1017,9 +1017,10 @@ def _verify_dir(
         return POST_RUN_ERROR_EXIT, True
     launch_error = manifest.get("launch_error")
     if isinstance(launch_error, str):
-        # The exit code is already 126 or 127; say why, so it is not read as the job's own code.
+        # reprojob run writes 126 or 127 here, but this manifest was downloaded: a run that says
+        # it could not start never ends with 0.
         print(f"verify: the job's command could not be started: {launch_error}", file=sys.stderr)
-        return int(exit_code), True
+        return int(exit_code) or POST_RUN_ERROR_EXIT, True
     if strict and problems and int(exit_code) == 0:
         print("verify: --strict: treating the warnings above as a failed check", file=sys.stderr)
         return MISMATCH_EXIT, True

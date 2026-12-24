@@ -171,6 +171,26 @@ class KaggleLaunchErrorTests(unittest.TestCase):
         boot = json.loads((got / "kaggle_bootstrap.json").read_text(encoding="utf-8"))
         self.assertEqual((m["exit_code"], boot["run_job_exit"]), (126, 126))
 
+    def test_a_downloaded_launch_error_with_exit_code_0_does_not_pass(self) -> None:
+        fake = FakeKaggle(self.tmp)
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(kaggle_mod.submit("bad", fake, self.root), 0)
+            got = self.tmp / "got"
+            kaggle_mod.collect("bad", fake, got, None, root=self.root)
+        boot_p = got / "kaggle_bootstrap.json"
+        boot = json.loads(boot_p.read_text(encoding="utf-8"))
+        boot["run_job_exit"] = 0
+        boot_p.write_text(json.dumps(boot), encoding="utf-8")
+        man_p = got / DEFAULT_RESULT_DIR / "manifest.json"
+        man = json.loads(man_p.read_text(encoding="utf-8"))
+        man["exit_code"] = 0
+        man_p.write_text(json.dumps(man), encoding="utf-8")
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = kaggle_mod.verify(got)
+        self.assertEqual(code, kaggle_mod.POST_RUN_ERROR_EXIT)
+        self.assertIn("the job's command could not be started", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
